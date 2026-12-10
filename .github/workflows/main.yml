@@ -1,0 +1,58 @@
+
+name: RDP - Tailscale
+
+on:
+  workflow_dispatch:
+
+jobs:
+  secure-rdp:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Initialize Windows
+        shell: pwsh
+        run: |
+          Write-Host "Initializing Windows..."
+          Get-ComputerInfo |
+            Select-Object WindowsProductName, WindowsVersion
+
+      - name: Install and Connect Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Verify Tailscale Connection
+        shell: pwsh
+        run: |
+          tailscale status
+
+          $tsIP = tailscale ip -4
+
+          if (-not $tsIP) {
+            throw "Tailscale IP not found"
+          }
+
+          Write-Host "Tailscale connected"
+          Write-Host "Private IP: $tsIP"
+
+      - name: Verify Windows Environment
+        shell: pwsh
+        run: |
+          Write-Host "Windows environment ready"
+
+          Get-Service TermService |
+            Select-Object Name, Status
+
+          Get-Date
+
+      - name: Finish
+        shell: pwsh
+        run: |
+          Write-Host "Workflow completed successfully"
+          
